@@ -5,7 +5,7 @@
  function planDialog(){const selected=read(planKey,'Pro');const d=modal(L('Demo subscription','Учебная подписка'),'<p>'+L('Choose a workspace plan. No payment is collected.','Выберите тариф пространства. Оплата не принимается.')+'</p><div class="upgrade-list"></div>');
   const box=d.querySelector('.upgrade-list');plans.forEach(([name,price])=>{const r=document.createElement('div');r.className='upgrade-row';r.innerHTML='<div><strong>'+name+'</strong><small>$'+price+' / '+L('month','месяц')+'</small></div>';r.append(button(selected===name?L('Current plan','Текущий тариф'):L('Select','Выбрать'),()=>{save(planKey,name);d.close();if(document.querySelector('.dash-panel .panel-title'))dashboard('Billing');status(L('Demo plan saved','Тариф сохранён'))}));box.append(r)});
  }
- intercept('.price-card [data-dashboard],.dash-panel button,.nav-actions .login',b=>{if(b.matches('.nav-actions .login')){dashboard();status(L('Opened demo workspace','Открыто учебное пространство'));return}planDialog()});
+ intercept('.price-card [data-dashboard],[data-plan-button],.dash-panel button,.nav-actions .login',b=>{if(b.matches('.nav-actions .login')){dashboard();status(L('Opened demo workspace','Открыто учебное пространство'));return}planDialog()});
  intercept('[data-action="free-plan"],[data-action="sales"]',b=>{if(b.dataset.action==='free-plan'){save(planKey,'Free');dashboard();status(L('Free demo plan selected','Выбран учебный бесплатный тариф'))}else planDialog()});
  intercept('[data-action="api"]',()=>modal(L('API reference','Справка API'),'<p>'+L('This prototype runs locally. Workspace exports use JSON. A server connection is required for an API.','Прототип работает локально. Экспорт пространства доступен в JSON. Для API требуется сервер.')+'</p><button data-export-workspace>'+L('Export workspace','Экспорт пространства')+'</button>'));
  window.addEventListener('click',e=>{if(e.target.closest('[data-export-workspace]'))download('nexus-workspace.json',JSON.stringify({threads:read('nexus-demo-threads',[]),projects:read('nexus-demo-projects',[])},null,2),'application/json')});
@@ -35,7 +35,7 @@
  observe(()=>{
   const grid=document.querySelector('.stat-grid');if(!grid)return;
   const threads=read('nexus-demo-threads',[]),projects=read('nexus-demo-projects',[]),pins=read('nexus-pinned-threads',[]);
-  const signature=JSON.stringify([threads,projects,pins]);if(grid.dataset.activitySignature===signature)return;grid.dataset.activitySignature=signature;
+  const signature=JSON.stringify([threads,projects,pins]);if(grid.activitySignature===signature)return;grid.activitySignature=signature;
   const values=[threads.reduce((n,t)=>n+(t.messages||[]).length,0),threads.length,projects.length,pins.filter(id=>threads.some(t=>t.id===id)).length];
   const labels=[L('Demo messages','Учебные сообщения'),L('Saved chats','Сохранённые чаты'),L('Saved projects','Сохранённые проекты'),L('Pinned chats','Закреплённые чаты')];
   [...grid.querySelectorAll('.stat-card')].forEach((c,i)=>{c.querySelector('.stat-label').textContent=labels[i];c.querySelector('.stat-value').textContent=values[i];const trend=c.querySelector('.trend');if(trend)trend.textContent=L('On this device','На этом устройстве')});
@@ -51,6 +51,18 @@
   const panels=[...document.querySelectorAll('.dash-grid .dash-panel')],plan=panels.find(p=>p.querySelector('.panel-title')?.textContent.includes('CURRENT PLAN')||p.querySelector('.panel-title')?.textContent.includes('ТЕКУЩИЙ ТАРИФ'));
   if(!plan||plan.dataset.billingUpdated)return;plan.dataset.billingUpdated='1';
   const p=plan.querySelector('p');if(p)p.textContent=L('Demo plan. No renewal or payment.','Учебный тариф. Продления и оплаты нет.');
-  const usage=panels.find(x=>x!==plan&&x.querySelector('.stat-value'));if(usage){const count=read('nexus-demo-threads',[]).reduce((n,t)=>n+(t.messages||[]).length,0);usage.querySelector('.panel-title').textContent=L('Local usage','Локальное использование');usage.querySelector('.stat-value').textContent=count+' '+L('messages','сообщений');const bar=usage.querySelector('[style*="height:6px"]');if(bar)bar.hidden=true;const note=usage.querySelector('p');if(note)note.textContent=L('Messages saved on this device.','Сообщения сохранены на этом устройстве.')}
+  const usage=panels.find(x=>x!==plan&&x.querySelector('.stat-value'));if(usage){const count=read('nexus-demo-threads',[]).reduce((n,t)=>n+(t.messages||[]).length,0);usage.querySelector('.panel-title').textContent=L('Local usage','Локальное использование');usage.querySelector('.stat-value').textContent=count+' '+L(count===1?'message':'messages',({one:'сообщение',few:'сообщения',many:'сообщений'})[new Intl.PluralRules('ru').select(count)]);const bar=usage.querySelector('[style*="height:6px"]');if(bar)bar.hidden=true;const note=usage.querySelector('p');if(note)note.textContent=L('Messages saved on this device.','Сообщения сохранены на этом устройстве.')}
  });
 })();
+(()=>{
+ const {read,observe,L}=UpgradeKit;
+ observe(()=>{
+  const user=document.querySelector('.user-chip');if(!user||user.dataset.personalized)return;user.dataset.personalized='1';
+  const prefs=read('nexus-demo-settings',{}),name=prefs.name?.trim()||'Alex Morgan';
+  user.firstElementChild.textContent=name;user.lastElementChild.textContent=name.split(/s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+  const logo=document.querySelector('.logo-word');if(logo&&prefs.workspace?.trim()){logo.textContent=prefs.workspace;logo.title=prefs.workspace}
+  const usage=document.querySelector('.usage-panel');if(usage){const total=read('nexus-demo-threads',[]).reduce((n,t)=>n+t.messages.length,0);usage.innerHTML='<div class="usage-big">'+total+'</div><p>'+L('Demo messages','Учебные сообщения')+'</p><div class="upgrade-row"><span>'+L('Archived chats','Архив чатов')+'</span><b>'+read('nexus-archive',[]).length+'</b></div>'}
+ })
+})();
+
+if(new URLSearchParams(location.search).get('try')==='nexus')requestAnimationFrame(()=>{dashboard('AI Chat')});
